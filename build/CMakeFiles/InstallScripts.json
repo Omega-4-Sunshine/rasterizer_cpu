@@ -1,0 +1,19 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/glad/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/imgui/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/stb_image/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/tinyobj/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/json/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/cgtub/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/cgtub/src/cgtub/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/glfw/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/glfw/src/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/glm/cmake_install.cmake",
+		"/Users/emilmendow/Desktop/cg1_exercise_3/build/ext/glm/glm/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

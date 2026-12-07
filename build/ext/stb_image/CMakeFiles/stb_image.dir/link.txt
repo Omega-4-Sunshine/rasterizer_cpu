@@ -1,0 +1,2 @@
+/usr/bin/ar qc libstb_imaged.a CMakeFiles/stb_image.dir/src/stb_image.cpp.o
+/usr/bin/ranlib libstb_imaged.a
