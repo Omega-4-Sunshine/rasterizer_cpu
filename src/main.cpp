@@ -24,8 +24,8 @@
 
 // cmake --build build --parallel && ./build/Debug/ex3
 int sign(int x);
-void rasterize_line_flat(int x0, int y0, int x1, int y1, int width, int height, glm::vec3 color, std::vector<glm::vec3>* image);
-void rasterize_line_steep(int x0, int y0, int x1, int y1, int width, int height, glm::vec3 color, std::vector<glm::vec3>* image);
+void rasterize_line_flat(int x0, int y0, int x1, int y1, float z0, float z1, int width, int height, glm::vec3 color, bool show_depth_buffer, bool use_depth_buffer, std::vector<glm::vec3>* image, std::vector<float>* zBuffer);
+void rasterize_line_steep(int x0, int y0, int x1, int y1, float z0, float z1, int width, int height, glm::vec3 color, bool show_depth_buffer, bool use_depth_buffer, std::vector<glm::vec3>* image, std::vector<float>* zBuffer);
 void rasterize_mesh(std::vector<glm::vec4> positions, std::vector<glm::u32vec3> indices, std::vector<float>* zBuffer, glm::vec3 color, bool use_random_triangle_colors, bool use_z_buffer, bool show_z_buffer, bool cull_behind_camera, bool cull_front_faces, int width, int height, std::vector<glm::vec3>* image);
 void rasterize_lines(std::vector<glm::vec4> points, std::vector<float>* zBuffer, std::vector<glm::vec3> colors, bool use_z_buffer, bool show_z_buffer, int const width, int const height, std::vector<glm::vec3>* image);
 
@@ -190,11 +190,11 @@ int main(int argc, char** argv)
         //ndc is vec4 : std::vector<glm::vec4> axes_start_end_ndc : 6 entries, 3 pairs
         //image : std::vector<glm::vec3> image(width * height, glm::vec3(0));
 
-        rasterize_lines(axes_start_end_ndc, &zbuffer, axes_colors_vec, false, false, width,height, &image);
+        rasterize_lines(axes_start_end_ndc, &zbuffer, axes_colors_vec, use_z_buffer, show_z_buffer, width,height, &image);
 
-        //rasterize_mesh(box_vertices_ndc, box_indices, &zbuffer, glm::vec3(1,0,0), use_random_triangle_colors, use_z_buffer, show_z_buffer, cull_behind_camera, cull_front_faces, width, height, &image);
+        rasterize_mesh(box_vertices_ndc, box_indices, &zbuffer, glm::vec3(1,0,0), use_random_triangle_colors, use_z_buffer, show_z_buffer, cull_behind_camera, cull_front_faces, width, height, &image);
 
-        //rasterize_mesh(sphere_vertices_ndc, sphere_indices, &zbuffer, glm::vec3(0.5,0.7,0.1), use_random_triangle_colors, use_z_buffer, show_z_buffer, cull_behind_camera, cull_front_faces, width, height, &image);
+        rasterize_mesh(sphere_vertices_ndc, sphere_indices, &zbuffer, glm::vec3(0.5,0.7,0.1), use_random_triangle_colors, use_z_buffer, show_z_buffer, cull_behind_camera, cull_front_faces, width, height, &image);
 
         // (don't need to clear the canvas because image fully fills it)
         renderer.render(image, width, height);
@@ -335,7 +335,6 @@ void rasterize_lines(std::vector<glm::vec4> points, std::vector<float>* zBuffer,
     // TODO : fix clipping, depth buffer, show depth-buffer, culling behind?
     // z buffer wird schon übergeben
 
-    // clipping komplett entfernen
     // z buffer einfügen
 
 
@@ -364,14 +363,19 @@ void rasterize_lines(std::vector<glm::vec4> points, std::vector<float>* zBuffer,
         int end_y = std::round(end.y);
 
         if(std::abs(end_y-start_y) < std::abs(end_x-start_x)) {
-            rasterize_line_flat(start_x, start_y, end_x, end_y, width, height, color_curent,image);
+            rasterize_line_flat(start_x, start_y, end_x, end_y, start.z, end.z, width, height, color_curent, show_z_buffer, use_z_buffer, image, zBuffer);
         } else {
-            rasterize_line_steep(start_x, start_y, end_x, end_y, width, height, color_curent,image);
+            rasterize_line_steep(start_x, start_y, end_x, end_y, start.z, end.z, width, height, color_curent, show_z_buffer, use_z_buffer, image, zBuffer);
         }
     }
 }
 
-void rasterize_line_flat(int x0, int y0, int x1, int y1, int width, int height, glm::vec3 color, std::vector<glm::vec3>* image) {
+void rasterize_line_flat(int x0, int y0, int x1, int y1, float z0, float z1, int width, int height, glm::vec3 color, bool show_depth_buffer, bool use_depth_buffer, std::vector<glm::vec3>* image, std::vector<float>* zBuffer) {
+
+
+    //for each pixel, we already have depth, check depth in buffer
+    // lower depth = render new, higher depth -> skip pixel
+
 
     float dx = x1 - x0;
     float dy = y1 - y0;
@@ -389,7 +393,30 @@ void rasterize_line_flat(int x0, int y0, int x1, int y1, int width, int height, 
             break;
         }
 
-        (*image)[y * width + x] = color;  
+        float t = std::sqrt((x - x0)*(x - x0) + (y - y0)*(y - y0))/std::sqrt((x1 - x0)*(x1 - x0) + (y1 - y0)*(y1 - y0));
+        float depth_value = (1-t)*z0 + t*z1;
+
+        if(depth_value > -1 && depth_value < 1) {
+            float depth_prev = (*zBuffer)[y * width + x];
+
+            if((depth_value < depth_prev) && use_depth_buffer) { // if new pixel to write
+                
+                (*zBuffer)[y * width + x] = depth_value;
+
+                if(show_depth_buffer) {
+                    float depth_norm = ((*zBuffer)[y * width + x]+1)/2;
+                    (*image)[y * width + x] = glm::vec3(depth_norm);
+                } else {
+                    (*image)[y * width + x] = color;
+                }
+
+            } else if (depth_value < depth_prev) {
+
+                (*zBuffer)[y * width + x] = depth_value;
+                (*image)[y * width + x] = color;
+
+            }
+        }
 
         if(e <= 0) {
             x = x + sign(dx);
@@ -402,7 +429,7 @@ void rasterize_line_flat(int x0, int y0, int x1, int y1, int width, int height, 
     }   
 }
 
-void rasterize_line_steep(int x0, int y0, int x1, int y1, int width, int height, glm::vec3 color, std::vector<glm::vec3>* image) {
+void rasterize_line_steep(int x0, int y0, int x1, int y1, float z0, float z1, int width, int height, glm::vec3 color, bool show_depth_buffer, bool use_depth_buffer, std::vector<glm::vec3>* image, std::vector<float>* zBuffer) {
 
     float dx = x1 - x0;
     float dy = y1 - y0;
@@ -420,7 +447,30 @@ void rasterize_line_steep(int x0, int y0, int x1, int y1, int width, int height,
             break;
         }
 
-        (*image)[y * width + x] = color;  
+        float t = std::sqrt((x - x0)*(x - x0) + (y - y0)*(y - y0))/std::sqrt((x1 - x0)*(x1 - x0) + (y1 - y0)*(y1 - y0));
+        float depth_value = (1-t)*z0 + t*z1;
+
+        if(depth_value > -1 && depth_value < 1) {
+            float depth_prev = (*zBuffer)[y * width + x];
+
+            if((depth_value < depth_prev) && use_depth_buffer) { // if new pixel to write
+                
+                (*zBuffer)[y * width + x] = depth_value;
+
+                if(show_depth_buffer) {
+                    float depth_norm = ((*zBuffer)[y * width + x]+1)/2;
+                    (*image)[y * width + x] = glm::vec3(depth_norm);
+                } else {
+                    (*image)[y * width + x] = color;
+                }
+
+            } else if (depth_value < depth_prev) {
+
+                (*zBuffer)[y * width + x] = depth_value;
+                (*image)[y * width + x] = color;
+
+            }
+        }
 
         if(e <= 0) {
             y = y + sign(dy);
